@@ -1,4 +1,4 @@
-
+import streamlit as st
 cccu_students = ["Opeyemi Yusuff", "Habib Salau","David Falana","Praise Ohuegbe","Joshua Suwli","aftab mohammed"]
 cccu_Id = ["100188171", "100178313", "100162015","100202233","100197332","100190999"]
 
