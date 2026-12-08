@@ -1,342 +1,153 @@
 
-import sqlite3
-from datetime import datetime, date
+import streamlit as st
 
-# =====================================
-# CCCU STUDENT CLASS CHECK-IN DATABASE
-# =====================================
+# CCCU STUDENT REGISTER
+if "cccu_students" not in st.session_state:
+    st.session_state.cccu_students = [
+        ["100188171", "Opeyemi Yusuff", False],
+        ["100178313", "Habib Salau", False],
+        ["100162015", "David Falana", False],
+        ["100202233", "Praise Ohuegbe", False],
+        ["100197332", "Joshua Suwli", False],
+        ["100190999", "Aftab Mohammed", False]
+    ]
 
-conn = sqlite3.connect("cccu_attendance.db")
-cursor = conn.cursor()
+cccu_students = st.session_state.cccu_students
 
-# Enable foreign key support
-cursor.execute("PRAGMA foreign_keys = ON")
+# FUNCTION TO CHECK STUDENT REGISTRATION
+def check_student(student_id, name):
+    for student in cccu_students:
+        if student[0] == student_id and student[1].lower() == name.lower():
+            return True
+    return False
 
-# Create Students Table
-cursor.execute("""
-CREATE TABLE IF NOT EXISTS students (
-    student_id TEXT PRIMARY KEY,
-    name TEXT NOT NULL
+
+# PAGE TITLE
+st.title("CCCU Student Class Check-In")
+st.write("Canterbury Christ Church University")
+st.divider()
+
+# MENU
+menu = st.sidebar.selectbox(
+    "Select an option",
+    [
+        "Student Check-In",
+        "View Student Records",
+        "Attendance Percentage",
+        "Add New Student",
+        "Remove Student"
+    ]
 )
-""")
 
-# Create Attendance Table
-cursor.execute("""
-CREATE TABLE IF NOT EXISTS attendance (
-    attendance_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    student_id TEXT NOT NULL,
-    check_in_date TEXT NOT NULL,
-    check_in_time TEXT NOT NULL,
-    FOREIGN KEY (student_id) REFERENCES students(student_id),
-    UNIQUE(student_id, check_in_date)
-)
-""")
+# 1. STUDENT CHECK-IN
+if menu == "Student Check-In":
+    st.header("Student Check-In")
 
-# Initial CCCU student records
-# Replace these examples with authorised student records
-cccu_students = [
-    ("100000001", "John Smith"),
-    ("100000002", "Mary Jones"),
-    ("100000003", "David Brown"),
-    ("100000004", "Sarah Wilson")
-]
+    name = st.text_input("Enter your name")
+    student_id = st.text_input("Enter your student ID")
 
-# Insert initial students into database
-cursor.executemany("""
-INSERT OR IGNORE INTO students (student_id, name)
-VALUES (?, ?)
-""", cccu_students)
+    if st.button("Check In"):
+        if name.strip() == "" or student_id.strip() == "":
+            st.warning("Please enter your name and student ID.")
 
-conn.commit()
+        elif check_student(student_id.strip(), name.strip()):
+            for student in cccu_students:
+                if student[0] == student_id.strip():
+                    if student[2] == True:
+                        st.warning("You have already checked in!")
+                    else:
+                        student[2] = True
+                        st.success("ACCESS GRANTED")
+                        st.write("Welcome to CCCU class,", name)
+
+        else:
+            st.error("ACCESS DENIED")
+            st.write("You are not on the CCCU register.")
 
 
-# =====================================
-# FUNCTION 1: STUDENT CHECK-IN
-# =====================================
+# 2. VIEW STUDENT RECORDS
+elif menu == "View Student Records":
+    st.header("CCCU Student Register")
 
-def student_check_in():
+    for student in cccu_students:
+        if student[2] == True:
+            status = "Present"
+        else:
+            status = "Absent"
 
-    name = input("What is your name?: ").strip()
-    student_id = input("What is your ID?: ").strip()
-
-    if name == "" or student_id == "":
-        print("Please enter both your name and student ID.")
-        return
-
-    cursor.execute("""
-    SELECT * FROM students
-    WHERE student_id = ? AND LOWER(name) = LOWER(?)
-    """, (student_id, name))
-
-    student = cursor.fetchone()
-
-    if student:
-
-        today = date.today().isoformat()
-        current_time = datetime.now().strftime("%H:%M:%S")
-
-        try:
-            cursor.execute("""
-            INSERT INTO attendance
-            (student_id, check_in_date, check_in_time)
-            VALUES (?, ?, ?)
-            """, (student_id, today, current_time))
-
-            conn.commit()
-
-            print("\nCheck-in successful!")
-            print("Welcome,", student[1])
-            print("Date:", today)
-            print("Time:", current_time)
-
-        except sqlite3.IntegrityError:
-            print("\nYou have already checked in today!")
-
-    else:
-        print("\nIncorrect name or student ID!")
-        print("Access denied. Please contact your lecturer.")
+        st.write("**Student ID:**", student[0])
+        st.write("**Name:**", student[1])
+        st.write("**Attendance:**", status)
+        st.divider()
 
 
-# =====================================
-# FUNCTION 2: VIEW STUDENT RECORDS
-# =====================================
+# 3. ATTENDANCE PERCENTAGE
+elif menu == "Attendance Percentage":
+    st.header("Attendance Report")
 
-def view_student_records():
+    total_students = len(cccu_students)
+    present_students = 0
 
-    print("\n======= CCCU STUDENT RECORDS =======")
-
-    today = date.today().isoformat()
-
-    cursor.execute("""
-    SELECT students.student_id,
-           students.name,
-           CASE
-               WHEN attendance.student_id IS NOT NULL
-               THEN 'Present'
-               ELSE 'Absent'
-           END
-    FROM students
-    LEFT JOIN attendance
-    ON students.student_id = attendance.student_id
-    AND attendance.check_in_date = ?
-    """, (today,))
-
-    records = cursor.fetchall()
-
-    if records:
-        for record in records:
-            print("\nStudent ID:", record[0])
-            print("Name:", record[1])
-            print("Attendance:", record[2])
-            print("--------------------------------")
-    else:
-        print("No student records available.")
-
-
-# =====================================
-# FUNCTION 3: ATTENDANCE PERCENTAGE
-# =====================================
-
-def attendance_percentage():
-
-    today = date.today().isoformat()
-
-    cursor.execute("SELECT COUNT(*) FROM students")
-    total_students = cursor.fetchone()[0]
-
-    cursor.execute("""
-    SELECT COUNT(DISTINCT student_id)
-    FROM attendance
-    WHERE check_in_date = ?
-    """, (today,))
-
-    present_students = cursor.fetchone()[0]
+    for student in cccu_students:
+        if student[2] == True:
+            present_students += 1
 
     absent_students = total_students - present_students
 
     if total_students > 0:
+        percentage = (present_students / total_students) * 100
 
-        percentage = (
-            present_students / total_students
-        ) * 100
-
-        print("\n======= ATTENDANCE REPORT =======")
-        print("Date:", today)
-        print("Total Students:", total_students)
-        print("Students Present:", present_students)
-        print("Students Absent:", absent_students)
-        print("Attendance Percentage:",
-              round(percentage, 2), "%")
-
+        st.metric("Total Students", total_students)
+        st.metric("Students Present", present_students)
+        st.metric("Students Absent", absent_students)
+        st.metric("Attendance Percentage", str(round(percentage, 2)) + "%")
     else:
-        print("No student records available.")
+        st.warning("No students registered.")
 
 
-# =====================================
-# FUNCTION 4: ATTENDANCE HISTORY
-# =====================================
+# 4. ADD NEW STUDENT
+elif menu == "Add New Student":
+    st.header("Add New Student")
 
-def attendance_history():
+    new_id = st.text_input("Enter new student ID")
+    new_name = st.text_input("Enter student name")
 
-    print("\n======= ATTENDANCE HISTORY =======")
-
-    cursor.execute("""
-    SELECT students.name,
-           attendance.student_id,
-           attendance.check_in_date,
-           attendance.check_in_time
-    FROM attendance
-    JOIN students
-    ON attendance.student_id = students.student_id
-    ORDER BY attendance.check_in_date DESC,
-             attendance.check_in_time DESC
-    """)
-
-    history = cursor.fetchall()
-
-    if history:
-        for record in history:
-            print("\nName:", record[0])
-            print("Student ID:", record[1])
-            print("Date:", record[2])
-            print("Time:", record[3])
-            print("--------------------------------")
-    else:
-        print("No attendance records found.")
-
-
-# =====================================
-# FUNCTION 5: ADD NEW STUDENT
-# =====================================
-
-def add_student():
-
-    print("\n======= ADD NEW CCCU STUDENT =======")
-
-    student_id = input("Enter student ID: ").strip()
-    name = input("Enter student full name: ").strip()
-
-    if student_id == "" or name == "":
-        print("Error: Student ID and name are required.")
-        return
-
-    try:
-        cursor.execute("""
-        INSERT INTO students (student_id, name)
-        VALUES (?, ?)
-        """, (student_id, name))
-
-        conn.commit()
-
-        print("\nStudent added successfully!")
-        print("Student name:", name)
-        print("Student ID:", student_id)
-
-    except sqlite3.IntegrityError:
-        print("\nThis student ID already exists.")
-
-
-# =====================================
-# FUNCTION 6: REMOVE STUDENT
-# =====================================
-
-def remove_student():
-
-    print("\n======= REMOVE CCCU STUDENT =======")
-
-    student_id = input("Enter student ID to remove: ").strip()
-
-    if student_id == "":
-        print("Please enter a student ID.")
-        return
-
-    cursor.execute("""
-    SELECT * FROM students
-    WHERE student_id = ?
-    """, (student_id,))
-
-    student = cursor.fetchone()
-
-    if student:
-
-        confirm = input(
-            "Are you sure you want to remove "
-            + student[1] + "? (yes/no): "
-        ).strip().lower()
-
-        if confirm == "yes":
-
-            # Remove attendance records first
-            cursor.execute("""
-            DELETE FROM attendance
-            WHERE student_id = ?
-            """, (student_id,))
-
-            # Remove student
-            cursor.execute("""
-            DELETE FROM students
-            WHERE student_id = ?
-            """, (student_id,))
-
-            conn.commit()
-
-            print("Student removed successfully!")
+    if st.button("Add Student"):
+        if new_id.strip() == "" or new_name.strip() == "":
+            st.warning("Please enter both student ID and name.")
 
         else:
-            print("Removal cancelled.")
+            student_exists = False
 
-    else:
-        print("Student ID not found.")
+            for student in cccu_students:
+                if student[0] == new_id.strip():
+                    student_exists = True
+
+            if student_exists:
+                st.error("Student ID already exists.")
+            else:
+                cccu_students.append(
+                    [new_id.strip(), new_name.strip(), False]
+                )
+                st.success("Student added successfully!")
 
 
-# =====================================
-# MAIN PROGRAM
-# =====================================
+# 5. REMOVE STUDENT
+elif menu == "Remove Student":
+    st.header("Remove Student")
 
-try:
+    remove_id = st.text_input("Enter student ID to remove")
 
-    while True:
+    if st.button("Remove Student"):
+        student_found = False
 
-        print("\n===================================")
-        print(" CANTERBURY CHRIST CHURCH UNIVERSITY")
-        print(" CCCU STUDENT CLASS CHECK-IN")
-        print("===================================")
+        for student in cccu_students:
+            if student[0] == remove_id.strip():
+                cccu_students.remove(student)
+                student_found = True
+                break
 
-        print("1. Student Check-In")
-        print("2. View Student Records")
-        print("3. View Attendance Percentage")
-        print("4. View Attendance History")
-        print("5. Exit")
-        print("6. Add New Student")
-        print("7. Remove Student")
-
-        choice = input("\nSelect an option (1-7): ").strip()
-
-        if choice == "1":
-            student_check_in()
-
-        elif choice == "2":
-            view_student_records()
-
-        elif choice == "3":
-            attendance_percentage()
-
-        elif choice == "4":
-            attendance_history()
-
-        elif choice == "5":
-            print("\nThank you for using CCCU Check-In System!")
-            break
-
-        elif choice == "6":
-            add_student()
-
-        elif choice == "7":
-            remove_student()
-
+        if student_found:
+            st.success("Student removed successfully!")
         else:
-            print("\nInvalid option. Please choose between 1 and 7.")
-
-finally:
-    conn.close()
-    print("Database connection closed.")
+            st.error("Student not found.")
