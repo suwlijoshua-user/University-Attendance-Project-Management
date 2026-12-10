@@ -1,153 +1,215 @@
+"""Streamlit screens for the CCCU Class Attendance Management System.
+
+Run with:  streamlit run app.py
+All the rules live in attendance_logic.py; this file only draws the screens.
+"""
+
+import datetime
 
 import streamlit as st
 
-# CCCU STUDENT REGISTER
-if "cccu_students" not in st.session_state:
-    st.session_state.cccu_students = [
-        ["100188171", "Opeyemi Yusuff", False],
-        ["100178313", "Habib Salau", False],
-        ["100162015", "David Falana", False],
-        ["100202233", "Praise Ohuegbe", False],
-        ["100197332", "Joshua Suwli", False],
-        ["100190999", "Aftab Mohammed", False]
-    ]
-
-cccu_students = st.session_state.cccu_students
-
-# FUNCTION TO CHECK STUDENT REGISTRATION
-def check_student(student_id, name):
-    for student in cccu_students:
-        if student[0] == student_id and student[1].lower() == name.lower():
-            return True
-    return False
-
-
-# PAGE TITLE
-st.title("CCCU Student Class Check-In")
-st.write("Canterbury Christ Church University")
-st.divider()
-
-# MENU
-menu = st.sidebar.selectbox(
-    "Select an option",
-    [
-        "Student Check-In",
-        "View Student Records",
-        "Attendance Percentage",
-        "Add New Student",
-        "Remove Student"
-    ]
+from attendance_logic import (
+    LECTURER,
+    VALID_STATUSES,
+    AttendanceStore,
+    create_demo_store,
+    demo_credentials,
 )
 
-# 1. STUDENT CHECK-IN
-if menu == "Student Check-In":
-    st.header("Student Check-In")
+st.set_page_config(page_title="CCCU Class Attendance", page_icon="✅")
 
-    name = st.text_input("Enter your name")
-    student_id = st.text_input("Enter your student ID")
 
-    if st.button("Check In"):
-        if name.strip() == "" or student_id.strip() == "":
-            st.warning("Please enter your name and student ID.")
+@st.cache_resource
+def get_store():
+    """Create the data store once, so every browser session shares the same data."""
+    return create_demo_store()
 
-        elif check_student(student_id.strip(), name.strip()):
-            for student in cccu_students:
-                if student[0] == student_id.strip():
-                    if student[2] == True:
-                        st.warning("You have already checked in!")
-                    else:
-                        student[2] = True
-                        st.success("ACCESS GRANTED")
-                        st.write("Welcome to CCCU class,", name)
 
+store: AttendanceStore = get_store()
+
+if "user" not in st.session_state:
+    st.session_state.user = None
+
+
+# ---------- login ----------
+
+
+def show_login_page():
+    """Login screen for lecturers and students."""
+    st.subheader("Login")
+    with st.form("login_form"):
+        username = st.text_input("Username")
+        password = st.text_input("Password", type="password")
+        submitted = st.form_submit_button("Log in")
+
+    if submitted:
+        if not username.strip() or not password:
+            st.warning("Please enter your username and password.")
         else:
-            st.error("ACCESS DENIED")
-            st.write("You are not on the CCCU register.")
-
-
-# 2. VIEW STUDENT RECORDS
-elif menu == "View Student Records":
-    st.header("CCCU Student Register")
-
-    for student in cccu_students:
-        if student[2] == True:
-            status = "Present"
-        else:
-            status = "Absent"
-
-        st.write("**Student ID:**", student[0])
-        st.write("**Name:**", student[1])
-        st.write("**Attendance:**", status)
-        st.divider()
-
-
-# 3. ATTENDANCE PERCENTAGE
-elif menu == "Attendance Percentage":
-    st.header("Attendance Report")
-
-    total_students = len(cccu_students)
-    present_students = 0
-
-    for student in cccu_students:
-        if student[2] == True:
-            present_students += 1
-
-    absent_students = total_students - present_students
-
-    if total_students > 0:
-        percentage = (present_students / total_students) * 100
-
-        st.metric("Total Students", total_students)
-        st.metric("Students Present", present_students)
-        st.metric("Students Absent", absent_students)
-        st.metric("Attendance Percentage", str(round(percentage, 2)) + "%")
-    else:
-        st.warning("No students registered.")
-
-
-# 4. ADD NEW STUDENT
-elif menu == "Add New Student":
-    st.header("Add New Student")
-
-    new_id = st.text_input("Enter new student ID")
-    new_name = st.text_input("Enter student name")
-
-    if st.button("Add Student"):
-        if new_id.strip() == "" or new_name.strip() == "":
-            st.warning("Please enter both student ID and name.")
-
-        else:
-            student_exists = False
-
-            for student in cccu_students:
-                if student[0] == new_id.strip():
-                    student_exists = True
-
-            if student_exists:
-                st.error("Student ID already exists.")
+            user = store.authenticate(username, password)
+            if user is None:
+                st.error("Incorrect username or password.")
             else:
-                cccu_students.append(
-                    [new_id.strip(), new_name.strip(), False]
-                )
-                st.success("Student added successfully!")
+                st.session_state.user = user
+                st.rerun()
+
+    with st.expander("Demo accounts (for testing)"):
+        st.dataframe(demo_credentials(), hide_index=True)
 
 
-# 5. REMOVE STUDENT
-elif menu == "Remove Student":
-    st.header("Remove Student")
+# ---------- lecturer screens ----------
 
-    remove_id = st.text_input("Enter student ID to remove")
 
-    if st.button("Remove Student"):
-        student_found = False
+def show_record_attendance_page():
+    """Lecturer marks every student present, absent or late for a session."""
+    st.header("Record Attendance")
+    students = store.get_students()
 
-        for student in cccu_students:
-            if student[0] == remove_id.strip():
-                cccu_students.remove(student)
-                student_found = True
-                break
+    with st.form("record_form"):
+        title = st.text_input("Session title", placeholder="e.g. Software Development Lecture 3")
+        session_date = st.date_input("Session date", value=datetime.date.today())
+        st.write("Mark each student:")
+        statuses = {}
+        for student in students:
+            statuses[student["username"]] = st.radio(
+                student["name"],
+                VALID_STATUSES,
+                horizontal=True,
+                key="record_" + student["username"],
+            )
+        submitted = st.form_submit_button("Save attendance")
 
-        if student_found:
-            st.success("Student removed successfully!")
+    if submitted:
+        try:
+            store.record_attendance(title, session_date, statuses)
+            st.success("Attendance saved.")
+        except ValueError as error:
+            st.error(str(error))
+
+
+def session_label(session):
+    """Text shown for a session in the drop-down lists."""
+    return f"{session['date'].isoformat()} - {session['title']}"
+
+
+def show_update_attendance_page():
+    """Lecturer corrects a mistake in a recorded session."""
+    st.header("Update Attendance")
+    sessions = store.list_sessions()
+    if not sessions:
+        st.info("No sessions have been recorded yet.")
+        return
+
+    labels = {session["id"]: session_label(session) for session in sessions}
+    session_id = st.selectbox("Session", list(labels), format_func=labels.get)
+
+    records = store.get_session_records(session_id)
+    names = {row["Username"]: row["Student"] for row in records}
+    username = st.selectbox("Student", list(names), format_func=names.get)
+    new_status = st.selectbox("New status", VALID_STATUSES)
+
+    if st.button("Update attendance"):
+        try:
+            store.update_attendance(session_id, username, new_status)
+            st.success(f"{names[username]} is now marked {new_status}.")
+        except ValueError as error:
+            st.error(str(error))
+
+    st.subheader("Current records for this session")
+    st.dataframe(store.get_session_records(session_id), hide_index=True)
+
+
+def show_history_page():
+    """Lecturer reviews attendance by session or by student."""
+    st.header("Attendance History")
+    by_session_tab, by_student_tab = st.tabs(["By session", "By student"])
+
+    with by_session_tab:
+        sessions = store.list_sessions()
+        if not sessions:
+            st.info("No sessions have been recorded yet.")
         else:
-            st.error("Student not found.")
+            labels = {session["id"]: session_label(session) for session in sessions}
+            session_id = st.selectbox(
+                "Choose a session", list(labels), format_func=labels.get, key="history_session"
+            )
+            st.dataframe(store.get_session_records(session_id), hide_index=True)
+
+    with by_student_tab:
+        st.subheader("Attendance percentage for every student")
+        st.dataframe(store.get_class_summary(), hide_index=True)
+
+        students = store.get_students()
+        names = {student["username"]: student["name"] for student in students}
+        if names:
+            username = st.selectbox(
+                "View one student's records", list(names), format_func=names.get
+            )
+            history = store.get_student_history(username)
+            if history:
+                st.dataframe(history, hide_index=True)
+            else:
+                st.info("This student has no recorded sessions yet.")
+
+
+# ---------- student screens ----------
+
+
+def show_my_records_page():
+    """Student views their own attendance history."""
+    user = st.session_state.user
+    st.header("My Attendance Records")
+    history = store.get_student_history(user["username"])
+    if history:
+        st.dataframe(history, hide_index=True)
+    else:
+        st.info("No attendance has been recorded for you yet.")
+
+
+def show_my_percentage_page():
+    """Student views their own attendance percentage."""
+    user = st.session_state.user
+    st.header("My Attendance Percentage")
+    summary = store.get_student_summary(user["username"])
+    if summary["percentage"] is None:
+        st.info("No attendance has been recorded for you yet.")
+        return
+
+    st.metric("Attendance percentage", f"{summary['percentage']}%")
+    column_sessions, column_present, column_late, column_absent = st.columns(4)
+    column_sessions.metric("Sessions", summary["sessions"])
+    column_present.metric("Present", summary["present"])
+    column_late.metric("Late", summary["late"])
+    column_absent.metric("Absent", summary["absent"])
+    st.caption("Late counts as attended.")
+
+
+# ---------- main ----------
+
+LECTURER_PAGES = {
+    "Record Attendance": show_record_attendance_page,
+    "Update Attendance": show_update_attendance_page,
+    "Attendance History": show_history_page,
+}
+
+STUDENT_PAGES = {
+    "My Attendance Records": show_my_records_page,
+    "My Attendance Percentage": show_my_percentage_page,
+}
+
+st.title("CCCU Class Attendance Management System")
+
+current_user = st.session_state.user
+if current_user is None:
+    show_login_page()
+    st.stop()
+
+with st.sidebar:
+    st.write(f"Logged in as **{current_user['name']}** ({current_user['role']})")
+    if st.button("Log out"):
+        st.session_state.user = None
+        st.rerun()
+
+pages = LECTURER_PAGES if current_user["role"] == LECTURER else STUDENT_PAGES
+selected_page = st.sidebar.radio("Menu", list(pages))
+pages[selected_page]()
