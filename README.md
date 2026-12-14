@@ -1,6 +1,6 @@
 # University-Attendance-Project-Management
 
-The Student Attendance System is designed to record and manage student attendance during university classes. 
+The University Attendance System is designed to record and manage student attendance during university classes. 
 The purpose of the application is to make the attendance process easier, quicker, and more organised.
 The system allows students to check in to their classes using their name and student ID. 
 It also allows attendance records to be viewed and attendance percentages to be calculated. 
