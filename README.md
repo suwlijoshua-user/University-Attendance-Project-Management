@@ -25,5 +25,7 @@ Web-Based Interface: Provides a user-friendly website interface through Streamli
 
 Exit Function: Students and lecturers can easily sign out of the application.
 
+Instructions on how to use the application: Once the Lecturer (Miss Merlin) has access to the Attendance system, she could either log in as a student or as a lecturer with the available samples at the bottom of the login page called "Demo accounts (for testing)", after login in, she has the ability to choose from the menu options what should would like to see first such as view the Attendance Records, View the Attendance Percentage and Update the Attendance. She can also test whether she can mark the student Absent, Late or Present. She can also test whether she can successfully log out of the system.
+
 
  
