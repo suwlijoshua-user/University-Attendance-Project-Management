@@ -1,4 +1,4 @@
-# CCCU Class Attendance Management System
+# University Attendance Management System
 
 A simple web application, built with Python and Streamlit, that lets lecturers record and review class attendance and lets students check their own attendance.
 
