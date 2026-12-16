@@ -4,12 +4,12 @@ A simple web application, built with Python and Streamlit, that lets lecturers r
 
 ## Purpose
 
-Taking a register on paper, or in a spreadsheet only one person can see, is slow and easy to get wrong. It is also hard to see how often a student has attended over several sessions.
+The main purpose of the system is to simplify and digitize the process of managing student attendance.
 
-This application solves that by:
+This will be done by:
 
-- letting a lecturer record each student as **Present**, **Absent** or **Late** for every session;
-- letting the lecturer correct mistakes afterwards;
+- letting the lecturer record each student as **Present**, **Absent** or **Late** for every session.
+- letting the lecturer update the system by adding or removing students, leading to correcting mistakes.
 - keeping a history of every session, with an attendance percentage for each student;
 - letting each student log in and see only their own attendance.
 
@@ -160,7 +160,7 @@ The review and the results are recorded in `CODE_REVIEW.md`.
 
 ## Known limitations
 
-- Data is held in memory. It is shared by everyone using the running application, but it is lost when the application restarts, and the demo data is loaded again.
+- Data is held in Python dictionaries which it is not a safe place to store information. It is shared by everyone using the running application, but it is lost when the application restarts, and the demo data is loaded again.
 - Passwords are hashed with plain SHA-256. That is fine for a demonstration but would need a salted, slow hash (such as bcrypt) in a real system.
 - The demo passwords are written in the code and shown on the login screen. They are for demonstration only.
 - Accounts are fixed in the code; there is no screen for creating or removing users.
