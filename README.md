@@ -171,4 +171,8 @@ Live application: _add the Streamlit Community Cloud link here once the app is d
 
 ## Team
 
-_Add the module name and the group members here._
+Commit Crew(Praise, Joshua, David, Habib, Matthew, Aftab)
+
+## Access Instructions
+
+This application can be accessed using this link : http://192.168.1.189:8501
