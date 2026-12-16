@@ -66,7 +66,9 @@ def show_record_attendance_page():
     students = store.get_students()
 
     with st.form("record_form"):
-        title = st.text_input("Session title", placeholder="e.g. Software Development Lecture 3")
+        title = st.text_input(
+            "Session title", placeholder="e.g. Software Development Lecture 3"
+        )
         session_date = st.date_input("Session date", value=datetime.date.today())
         st.write("Mark each student:")
         statuses = {}
@@ -131,7 +133,10 @@ def show_history_page():
         else:
             labels = {session["id"]: session_label(session) for session in sessions}
             session_id = st.selectbox(
-                "Choose a session", list(labels), format_func=labels.get, key="history_session"
+                "Choose a session",
+                list(labels),
+                format_func=labels.get,
+                key="history_session",
             )
             st.dataframe(store.get_session_records(session_id), hide_index=True)
 

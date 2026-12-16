@@ -33,6 +33,7 @@ class AttendanceStore:
     """Holds users and attendance sessions in memory (plain dictionaries)."""
 
     def __init__(self):
+        """Create an empty store with no users and no sessions."""
         # username -> {"name": str, "role": str, "password_hash": str}
         self.users = {}
         # session_id -> {"title": str, "date": date, "records": {username: status}}
@@ -100,8 +101,13 @@ class AttendanceStore:
                 raise ValueError(f"'{status}' is not a valid attendance status.")
 
         for session in self.sessions.values():
-            if session["title"].lower() == title.lower() and session["date"] == session_date:
-                raise ValueError("Attendance for this session has already been recorded.")
+            if (
+                session["title"].lower() == title.lower()
+                and session["date"] == session_date
+            ):
+                raise ValueError(
+                    "Attendance for this session has already been recorded."
+                )
 
         session_id = self._next_session_id
         self._next_session_id += 1
@@ -154,7 +160,7 @@ class AttendanceStore:
     def get_student_history(self, username):
         """Return one student's attendance across all sessions, oldest first."""
         history = []
-        for session_id, session in sorted(
+        for _session_id, session in sorted(
             self.sessions.items(), key=lambda item: (item[1]["date"], item[0])
         ):
             status = session["records"].get(username)
@@ -178,10 +184,11 @@ class AttendanceStore:
         present = sum(1 for row in history if row["Status"] == PRESENT)
         late = sum(1 for row in history if row["Status"] == LATE)
         absent = sum(1 for row in history if row["Status"] == ABSENT)
+        attended = sum(1 for row in history if row["Status"] in ATTENDED_STATUSES)
         if total == 0:
             percentage = None
         else:
-            percentage = round((present + late) / total * 100, 1)
+            percentage = round(attended / total * 100, 1)
         return {
             "sessions": total,
             "present": present,
@@ -231,7 +238,9 @@ def demo_password(student_id):
 def demo_credentials():
     """Return the demo logins so they can be shown on the login screen."""
     username, name, password = DEMO_LECTURER
-    rows = [{"Role": "Lecturer", "Name": name, "Username": username, "Password": password}]
+    rows = [
+        {"Role": "Lecturer", "Name": name, "Username": username, "Password": password}
+    ]
     for student_id, student_name in DEMO_STUDENTS:
         rows.append(
             {
